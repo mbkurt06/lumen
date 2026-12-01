@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type MouseEvent as RMouseEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Icon } from "../components/Icon";
 import { AskDialog } from "../components/Dialog";
@@ -758,6 +758,35 @@ export function Reader({ doc, parentTitle, scope }: { doc: Item; parentTitle?: s
   }, []);
 
   const flash = (m: string) => { setToast(m); setTimeout(() => setToast(""), 2200); };
+  /* Önceki/sonraki okları: yanlışlıkla basılmasın diye kilitli gelir; birine basılı tutunca açılır, tekrar basılı tutunca kilitlenir */
+  const [arrowsOn, setArrowsOn] = useState(() => { try { return localStorage.getItem("lumen.reader.arrows") === "1"; } catch { return false; } });
+  const holdT = useRef<number | null>(null);
+  const held = useRef(false);
+  const arrowProps = (go: () => void) => ({
+    className: arrowsOn ? "arw" : "arw locked",
+    onPointerDown: () => {
+      held.current = false;
+      if (holdT.current) window.clearTimeout(holdT.current);
+      holdT.current = window.setTimeout(() => {
+        held.current = true;
+        setArrowsOn((v) => {
+          const nv = !v;
+          try { localStorage.setItem("lumen.reader.arrows", nv ? "1" : "0"); } catch { /* yok say */ }
+          flash(nv ? "Oklar açık · kilitlemek için basılı tut" : "Oklar kilitlendi · açmak için basılı tut");
+          return nv;
+        });
+        try { navigator.vibrate?.(30); } catch { /* yok */ }
+      }, 550);
+    },
+    onPointerUp: () => { if (holdT.current) window.clearTimeout(holdT.current); },
+    onPointerLeave: () => { if (holdT.current) window.clearTimeout(holdT.current); },
+    onContextMenu: (e: RMouseEvent) => e.preventDefault(),
+    onClick: () => {
+      if (held.current) { held.current = false; return; }
+      if (!arrowsOn) { flash("Oklar kilitli · açmak için basılı tut"); return; }
+      go();
+    },
+  });
   // bir yerin adı: "1. Söz · Sayfa 3" / Kur'an: "Nebe 12. âyet · Sayfa 582"
   const where = (nid: string): { label: string; page: number | null } => {
     if (isQuran) {
@@ -1099,14 +1128,14 @@ export function Reader({ doc, parentTitle, scope }: { doc: Item; parentTitle?: s
         <div style={{ height: "calc(72px + env(safe-area-inset-bottom))" }} />
         <div className={"pnav mini" + (isQuran ? " quran" : "")}>
           {skipBar}
-          <button disabled={pp === 0 && !prevDoc} onClick={() => turn(-1)} aria-label={pp === 0 ? "Önceki bölüm" : "Önceki sayfa"} title={pp === 0 ? "Önceki bölüm" : "Önceki sayfa"}><Icon name={isQuran ? "chevron" : "back"} size={22} /></button>
+          <button disabled={pp === 0 && !prevDoc} {...arrowProps(() => turn(-1))} aria-label={pp === 0 ? "Önceki bölüm" : "Önceki sayfa"} title={pp === 0 ? "Önceki bölüm" : "Önceki sayfa"}><Icon name={isQuran ? "chevron" : "back"} size={22} /></button>
           <span className="pmid">
           <button className={"readbtn" + (reads.read[pageKey(pp)] ? " on" : "")} onClick={() => markRead()} aria-label={reads.read[pageKey(pp)] ? "Okundu işaretini kaldır" : "Bu sayfayı okudum"}>
             {reads.read[pageKey(pp)] ? "✓" : "○"} {pp + 1} / {pc}
           </button>
           {goalTask && <span className={"goalchip" + (goalTotal && goalNow >= goalTotal ? " done" : "")} title={goalTask.title}>{goalChip}</span>}
           </span>
-          <button disabled={pp >= pc - 1 && !nextDoc} onClick={() => turn(1)} aria-label={pp >= pc - 1 ? "Sonraki bölüm" : "Sonraki sayfa"} title={pp >= pc - 1 ? "Sonraki bölüm" : "Sonraki sayfa"}><Icon name={isQuran ? "back" : "chevron"} size={22} /></button>
+          <button disabled={pp >= pc - 1 && !nextDoc} {...arrowProps(() => turn(1))} aria-label={pp >= pc - 1 ? "Sonraki bölüm" : "Sonraki sayfa"} title={pp >= pc - 1 ? "Sonraki bölüm" : "Sonraki sayfa"}><Icon name={isQuran ? "back" : "chevron"} size={22} /></button>
         </div>
         {overlays}
       </div>
@@ -1194,13 +1223,13 @@ export function Reader({ doc, parentTitle, scope }: { doc: Item; parentTitle?: s
         </section>
       </div>
       <nav className={"dpager" + (numbered ? " fixed" : "")}>
-        <button disabled={!prevDoc} onClick={() => prevDoc && nav(`/kutuphane/${prevDoc}`, { replace: true, state: navState() })}>‹ Önceki</button>
+        <button disabled={!prevDoc} {...arrowProps(() => { if (prevDoc) nav(`/kutuphane/${prevDoc}`, { replace: true, state: navState() }); })}>‹ Önceki</button>
         {numbered && (
           <button className={"dread" + (reads.read[pageNo] ? " on" : "")} onClick={() => markReadDoc()} aria-label="Bu sayfayı okudum">
             {reads.read[pageNo] ? "✓" : "○"} {unit === "bab" ? `${pageNo}. Bab` : pageNo || "Giriş"}
           </button>
         )}
-        <button disabled={!nextDoc} onClick={() => nextDoc && nav(`/kutuphane/${nextDoc}`, { replace: true, state: navState() })}>Sonraki ›</button>
+        <button disabled={!nextDoc} {...arrowProps(() => { if (nextDoc) nav(`/kutuphane/${nextDoc}`, { replace: true, state: navState() }); })}>Sonraki ›</button>
       </nav>
       {numbered && goalTask && <div className="dgoal fixed">{skipBar}<span className={"goalchip" + (goalTotal && goalNow >= goalTotal ? " done" : "")}>{goalChip}</span></div>}
       {!numbered && skipBar && <div className="skipwrap">{skipBar}</div>}

@@ -785,3 +785,7 @@ button.kzname { background: none; border: 0; padding: 0; text-align: left; color
 .kzctl .kzadd { height: 36px; padding: 0 12px; margin-left: 4px; font-size: 14px; }
 .kzrow .kzname span { white-space: normal; overflow: visible; }
 .kzname .kzsure { color: var(--muted) !important; font-size: 12px !important; margin-top: 1px !important; }
+
+/* Okuyucu okları kilitliyken soluk (basılı tutunca açılır) */
+.pnav .arw.locked, .dpager .arw.locked { opacity: .3; }
+.arw { -webkit-touch-callout: none; user-select: none; touch-action: manipulation; }
