@@ -783,7 +783,7 @@ export function Reader({ doc, parentTitle, scope }: { doc: Item; parentTitle?: s
     onContextMenu: (e: RMouseEvent) => e.preventDefault(),
     onClick: () => {
       if (held.current) { held.current = false; return; }
-      if (!arrowsOn) { flash("Oklar kilitli · açmak için basılı tut"); return; }
+      if (!arrowsOn) return; // kilitliyken sessizce yok sayılır
       go();
     },
   });
