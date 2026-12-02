@@ -759,7 +759,11 @@ export function Reader({ doc, parentTitle, scope }: { doc: Item; parentTitle?: s
 
   const flash = (m: string) => { setToast(m); setTimeout(() => setToast(""), 2200); };
   /* Önceki/sonraki okları: yanlışlıkla basılmasın diye kilitli gelir; birine basılı tutunca açılır, tekrar basılı tutunca kilitlenir */
-  const [arrowsOn, setArrowsOn] = useState(() => { try { return localStorage.getItem("lumen.reader.arrows") === "1"; } catch { return false; } });
+  // her kitap/bölüm için ayrı (Tesbihat'ta açmak Cevşen'i açmaz)
+  const arrowKey = "lumen.reader.arrows." + (scope === "kuran" ? "kuran" : doc.parent_id ?? doc.id);
+  const readArrows = (k: string) => { try { return localStorage.getItem(k) === "1"; } catch { return false; } };
+  const [arrowsOn, setArrowsOn] = useState(() => readArrows(arrowKey));
+  useEffect(() => { setArrowsOn(readArrows(arrowKey)); }, [arrowKey]);
   const holdT = useRef<number | null>(null);
   const held = useRef(false);
   const arrowProps = (go: () => void) => ({
@@ -771,7 +775,7 @@ export function Reader({ doc, parentTitle, scope }: { doc: Item; parentTitle?: s
         held.current = true;
         setArrowsOn((v) => {
           const nv = !v;
-          try { localStorage.setItem("lumen.reader.arrows", nv ? "1" : "0"); } catch { /* yok say */ }
+          try { localStorage.setItem(arrowKey, nv ? "1" : "0"); } catch { /* yok say */ }
           flash(nv ? "Oklar açık · kilitlemek için basılı tut" : "Oklar kilitlendi · açmak için basılı tut");
           return nv;
         });
