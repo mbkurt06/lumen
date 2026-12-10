@@ -6,7 +6,7 @@ import { supabase } from "./supabase";
 export const MUSHAF_FONT = "LumenExactMushaf";
 const CACHE = "lumen-fonts-v1";
 const CACHE_KEY = "/__lumen/mushaf-font.ttf";
-const CACHE_KEY_V3 = "/__lumen/mushaf-font-v3.ttf"; // yamalı (tenvin + tı durağı harekeye göre); v2 eski yama, artık kullanılmaz
+const CACHE_KEY_V3 = "/__lumen/mushaf-font-v4.ttf"; // yamalı (tenvin + tı durağı harekeye göre); v2/v3 eski yama, artık kullanılmaz
 let loading: Promise<boolean> | null = null;
 let ready = false;
 
