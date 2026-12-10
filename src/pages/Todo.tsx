@@ -7,7 +7,7 @@ import { AskDialog } from "../components/Dialog";
 import { TodoSheet } from "./TodoSheet";
 import { TodoMenu } from "./TodoMenu";
 import { kazaToday, useKaza } from "../lib/kaza";
-import { taskLine, livePlace, skippedOf, pageName, lapGaps, type LinePart, confirmDeleteTodo, needsBookPages, ctxPages, goalLabel, goalMode, bumpProgress, bumpDay, doneOn, inToday, isDoneToday, isOverdue, isRecurring, payCtx, periodText, periodUnit, placeOf, skipPeriod, taskState, useTodos, type PageGoal, type Period, type TaskState, type TList, type Todo as T } from "../lib/todo";
+import { taskLine, readInfo, goalProgress, livePlace, skippedOf, pageName, lapGaps, type LinePart, confirmDeleteTodo, needsBookPages, ctxPages, goalLabel, goalMode, bumpProgress, bumpDay, doneOn, inToday, isDoneToday, isOverdue, isRecurring, payCtx, periodText, periodUnit, placeOf, skipPeriod, taskState, useTodos, type PageGoal, type Period, type TaskState, type TList, type Todo as T } from "../lib/todo";
 import { useTP } from "../lib/taskPrefs";
 import { rangeStartDoc, taskPageNav } from "../lib/taskNav";
 import { ensureBookPages } from "../lib/bookPages";
@@ -33,6 +33,7 @@ export function Todo() {
   useEffect(() => {
     try { localStorage.setItem("lumen.todo.textScale", String(todoScale)); } catch { /* yer yok */ }
   }, [todoScale]);
+  const [info, setInfo] = useState<T | null>(null); // okuma bilgisi kartı
   const [act, setAct] = useState<T | null>(null); // görev menüsü: git / tamamla / düzenle / sil
   const delTask = async (t: T) => {
     if (!confirmDeleteTodo(t, todos.filter((x) => x.parent_todo_id === t.id).length)) return;
@@ -168,7 +169,14 @@ export function Todo() {
             {sub && <div className="tsub" style={{ fontSize: `${13 * todoScale}px` }}>{line.map((x, i) => <span key={i} className={x.skip != null ? undefined : x.warn ? "warn" : x.ok ? "ok" : undefined} data-skip={x.skip != null ? "" : undefined}
               onClick={x.skip != null ? (e) => { e.stopPropagation(); void goPage(t, x.skip!, x.skipCtx); } : undefined}>{i ? " · " : ""}{x.t}</span>)}</div>}
           </div>
-          {(pl || t.related_library_item_id) && !kz && <button className="devam sm" onClick={() => void goRef(t)}>{btn || (pl?.live ? "Devam" : "Git")}</button>}
+          {(pl || t.related_library_item_id) && !kz && (
+            <div className="tside">
+              <button className="devam sm" onClick={() => void goRef(t)}>{btn || (pl?.live ? "Devam" : "Git")}</button>
+              {(() => { const ri = readInfo(t); return (
+                <button className={"tinfo" + (ri.stale ? " stale" : "")} onClick={() => setInfo(t)} aria-label="Okuma bilgisi">i</button>
+              ); })()}
+            </div>
+          )}
         </div>
         {(g || btn) && barMax > 0 && btn ? <div className="tbar"><i style={{ width: `${Math.min(100, (barV / Math.max(1, barMax)) * 100)}%` }} /></div>
           : isRecurring(t) && per > 1 && <div className="tbar"><i style={{ width: `${Math.min(100, (cnt / per) * 100)}%` }} /></div>}
@@ -347,6 +355,40 @@ export function Todo() {
       />
       {sheet && <TodoSheet lists={lists} groups={groups} defaultListId={listId ?? null} onClose={() => setSheet(false)} onSaved={() => { setSheet(false); void reload(); }} />}
       {editT && <TodoSheet edit={editT} lists={lists} groups={groups} defaultListId={null} onClose={() => setEditT(null)} onSaved={() => { setEditT(null); void reload(); }} />}
+      {info && (() => {
+        const ri = readInfo(info);
+        const AYL = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+        const GN = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
+        const dt = (d: string, long = false) => { const x = new Date(d + "T12:00:00"); return `${x.getDate()} ${AYL[x.getMonth()]}${long ? " " + GN[x.getDay()] : ""}`; };
+        const hm = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : "");
+        const ago = ri.daysSince == null ? "" : ri.daysSince === 0 ? "bugün" : ri.daysSince === 1 ? "dün" : `${ri.daysSince} gün önce`;
+        return (
+          <>
+            <div className="scrim show" style={{ zIndex: 40 }} onClick={() => setInfo(null)} />
+            <div className="sheet infosheet" role="dialog" aria-label={`${info.title} okuma bilgisi`}>
+              <div className="grab" />
+              <h3>{info.title}</h3>
+              <div className={"inlast" + (ri.stale ? " stale" : "")}>
+                {ri.lastDay ? <><b>En son:</b> {dt(ri.lastDay, true)}{ri.lastAt ? `, ${hm(ri.lastAt)}` : ""} · {ago}</> : <b>Henüz okunmadı</b>}
+              </div>
+              {ri.days.length > 0 && (
+                <div className="inlist">
+                  <div className="muted small">Son {ri.days.length} okuma günü</div>
+                  {ri.days.map((d) => (
+                    <div key={d.day} className="inrow"><span>{dt(d.day)}</span><span>{ri.zikir ? `${d.n} çekim${info.per_day > 1 && d.n >= info.per_day ? ` · ${Math.floor(d.n / info.per_day)} tur` : ""}` : `${d.n} ${ri.unit}`}</span><span className="muted">{hm(d.at)}</span></div>
+                  ))}
+                </div>
+              )}
+              <div className="inmeta">
+                {ri.longestGap && <div><b>En uzun ara:</b> {ri.longestGap.n} gün ({dt(ri.longestGap.a)} – {dt(ri.longestGap.b)})</div>}
+                <div><b>Bu ay:</b> {ri.monthN} {ri.unit}, {ri.monthDays} gün</div>
+                <div><b>Toplam:</b> {ri.allDays} gün okuma{info.page_goal ? ` · ${goalProgress(info)} ${ri.unit}` : ""}</div>
+                {ri.startDay && <div><b>Başladığın gün:</b> {dt(ri.startDay)}</div>}
+              </div>
+            </div>
+          </>
+        );
+      })()}
       {act && (
         <>
           <div className="scrim show" style={{ zIndex: 40 }} onClick={() => setAct(null)} />

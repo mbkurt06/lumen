@@ -789,3 +789,15 @@ button.kzname { background: none; border: 0; padding: 0; text-align: left; color
 /* Okuyucu okları kilitliyken soluk (basılı tutunca açılır) */
 .pnav .arw.locked, .dpager .arw.locked { opacity: .3; }
 .arw { -webkit-touch-callout: none; user-select: none; touch-action: manipulation; }
+
+/* Görevdeki okuma bilgisi (ⓘ): 3 gündür okunmadıysa kırmızı */
+.tside { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: none; }
+.tinfo { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid #4a90e2; color: #4a90e2; background: none; font: italic 700 13px/1 Georgia, serif; display: grid; place-items: center; padding: 0; cursor: pointer; }
+.tinfo.stale { border-color: var(--danger); color: var(--danger); }
+.infosheet h3 { margin: 6px 0 8px; font-size: 18px; }
+.inlast { padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, #4a90e2 12%, transparent); margin-bottom: 10px; }
+.inlast.stale { background: color-mix(in srgb, var(--danger) 14%, transparent); }
+.inlist { margin-bottom: 10px; }
+.inrow { display: grid; grid-template-columns: 1fr auto 52px; gap: 8px; padding: 7px 2px; border-bottom: 1px solid var(--border); font-size: 14px; }
+.inrow span:last-child { text-align: right; }
+.inmeta { display: flex; flex-direction: column; gap: 5px; font-size: 14px; }

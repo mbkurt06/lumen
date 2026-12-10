@@ -68,7 +68,7 @@ export function pagesText(ps: number[]): string {
   }
   return out.join(", ");
 }
-export type ReadRow = { book_id: string | null; scope: string; doc_key: string; context_key: string; page: number; day: string };
+export type ReadRow = { book_id: string | null; scope: string; doc_key: string; context_key: string; page: number; day: string; created_at?: string };
 /** Okunan sayfalar (son 120 gün); useTodos yükler, okuma hedefleri buradan sayılır. */
 let READS: ReadRow[] = [];
 /** numaralı kitapların sayfa/bab sayısı (0: bilinmiyor) */
@@ -491,6 +491,49 @@ function mergeQueuedReads(rows: ReadRow[]): ReadRow[] {
   return out;
 }
 
+/* ── Okuma bilgisi (görevdeki ⓘ): en son ne zaman, son 10 okuma günü, aralar ── */
+export type ReadInfo = {
+  lastDay: string | null; lastAt: string | null; daysSince: number | null; stale: boolean;
+  days: { day: string; n: number; at: string | null }[]; allDays: number;
+  longestGap: { n: number; a: string; b: string } | null;
+  monthN: number; monthDays: number; startDay: string | null; unit: string; zikir: boolean;
+};
+const dayDiff = (a: string, b: string) => Math.round((new Date(b + "T12:00:00").getTime() - new Date(a + "T12:00:00").getTime()) / 86400000);
+export function readInfo(t: Todo): ReadInfo {
+  const today = ymd();
+  const zikir = !t.page_goal && !!t.reading_ref?.doc_id && t.per_day > 1;
+  const by = new Map<string, { n: number; at: string | null }>();
+  if (t.page_goal) {
+    for (const r of taskRows(t)) {
+      const x = by.get(r.day) ?? { n: 0, at: null };
+      x.n++;
+      if (r.created_at && (!x.at || r.created_at > x.at)) x.at = r.created_at;
+      by.set(r.day, x);
+    }
+  } else {
+    for (const [d, v] of Object.entries(t.progress ?? {})) if (v > 0) by.set(d, { n: v, at: null });
+  }
+  const sorted = [...by.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([day, x]) => ({ day, ...x }));
+  const lastDay = sorted[0]?.day ?? null;
+  const startDay = t.start_date ?? (t.created_at ? ymd(new Date(t.created_at)) : null);
+  const daysSince = lastDay ? dayDiff(lastDay, today) : null;
+  // 3 gün ve daha uzun okunmadıysa (hiç okunmadıysa başlangıçtan beri) kırmızı
+  const stale = daysSince != null ? daysSince >= 3 : !!startDay && dayDiff(startDay, today) >= 3;
+  let longestGap: ReadInfo["longestGap"] = null;
+  for (let i = 0; i + 1 < sorted.length; i++) {
+    const n = dayDiff(sorted[i + 1].day, sorted[i].day) - 1;
+    if (n > 0 && (!longestGap || n > longestGap.n)) longestGap = { n, a: sorted[i + 1].day, b: sorted[i].day };
+  }
+  const month = today.slice(0, 7);
+  const inMonth = sorted.filter((x) => x.day.startsWith(month));
+  return {
+    lastDay, lastAt: sorted[0]?.at ?? null, daysSince, stale,
+    days: sorted.slice(0, 10), allDays: sorted.length, longestGap,
+    monthN: inMonth.reduce((a, x) => a + x.n, 0), monthDays: inMonth.length,
+    startDay, unit: zikir ? "çekim" : t.page_goal?.unit ?? "sayfa", zikir,
+  };
+}
+
 /* ── Görev kartının ikinci satırı (standart) ──
    [① tek seferlik | ↻ tekrar] · bugün okunan / dönem ilerlemesi · tur · kaldığın yer (aralık) · ne zamana kadar
    Toplam ilerleme yeşil düğmede; burada tekrar yazılmaz. */
@@ -549,7 +592,7 @@ function lastReadDay(g: PageGoal, ctx: string): string | null {
 async function fetchReads(since: string): Promise<{ data: ReadRow[] | null; error: unknown }> {
   const out: ReadRow[] = [];
   for (let from = 0; from < 100_000; from += 1000) {
-    const { data, error } = await supabase.from("page_reads").select("book_id,scope,doc_key,context_key,page,day").gte("day", since).order("day").order("id").range(from, from + 999);
+    const { data, error } = await supabase.from("page_reads").select("book_id,scope,doc_key,context_key,page,day,created_at").gte("day", since).order("day").order("id").range(from, from + 999);
     if (error) return { data: null, error };
     out.push(...((data ?? []) as ReadRow[]));
     if (!data || data.length < 1000) break;
