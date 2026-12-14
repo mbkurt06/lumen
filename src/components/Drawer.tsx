@@ -4,7 +4,7 @@ import { useAuth } from "../lib/auth";
 import { useEffect, useState } from "react";
 import { checkForUpdate, installApk, installedApkInfo, isNative, type ApkRelease } from "../lib/update";
 
-/** Android: menünün en altında güncelleme düğmesi. Yeni sürüm varsa yeşil, yanında yüklü → yeni sürüm. */
+/** Android/iPhone uygulaması: menünün en altında güncelleme düğmesi. Yeni sürüm varsa yeşil, yanında yüklü → yeni sürüm. */
 function UpdateButton({ open }: { open: boolean }) {
   const [cur, setCur] = useState<{ version: string; code: string } | null>(null);
   const [rel, setRel] = useState<ApkRelease | null>(null);
@@ -26,7 +26,7 @@ function UpdateButton({ open }: { open: boolean }) {
     setPct(0); setMsg("");
     try {
       const s = await installApk(rel, setPct);
-      setMsg(s === "needs-permission" ? "“Bu kaynaktan izin ver”i açıp tekrar bas." : "Kurulum ekranı açıldı.");
+      setMsg(s === "needs-permission" ? "“Bu kaynaktan izin ver”i açıp tekrar bas." : s === "sidestore" ? "SideStore açıldı: Lumen’in yanındaki “Güncelle”ye bas." : "Kurulum ekranı açıldı.");
     } catch (e) { setMsg(e instanceof Error ? e.message : String(e)); }
     setPct(null);
   };

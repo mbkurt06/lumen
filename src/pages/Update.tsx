@@ -7,6 +7,7 @@ import {
   fetchLatestApk,
   installApk,
   installedApkInfo,
+  isIOSApp,
   isNative,
   type ApkRelease,
   type UpdateResult,
@@ -38,7 +39,7 @@ export function Update() {
     setPct(0);
     try {
       const s = await installApk(r, setPct);
-      setMsg(s === "needs-permission" ? "Açılan ekranda Lumen için “Bu kaynaktan izin ver”i aç, geri dönüp tekrar dene." : "İndirildi; kurulum ekranı açıldı.");
+      setMsg(s === "needs-permission" ? "Açılan ekranda Lumen için “Bu kaynaktan izin ver”i aç, geri dönüp tekrar dene." : s === "sidestore" ? "SideStore açıldı: Lumen’in yanındaki “Güncelle”ye bas." : "İndirildi; kurulum ekranı açıldı.");
     } catch (e) {
       setMsg(e instanceof Error ? e.message : String(e));
     }
@@ -71,11 +72,11 @@ export function Update() {
             </>
           )}
           <dt>Platform</dt>
-          <dd>{native ? "Android uygulaması" : "Web"}</dd>
+          <dd>{native ? (isIOSApp() ? "iPhone uygulaması" : "Android uygulaması") : "Web"}</dd>
         </dl>
         <button className="primary" onClick={check} disabled={busy}>{busy && pct === null ? "Denetleniyor…" : "Güncellemeyi denetle"}</button>
         {result?.state === "current" && <p className="ok">Güncelsin.</p>}
-        {result?.state === "none-published" && <p className="muted">Henüz yayınlanmış bir Android sürümü yok.</p>}
+        {result?.state === "none-published" && <p className="muted">Henüz yayınlanmış bir {isIOSApp() ? "iPhone" : "Android"} sürümü yok.</p>}
         {result?.state === "available" && (
           <div>
             <p className="ok">Yeni sürüm var (derleme {result.latest.build}).</p>
@@ -86,7 +87,7 @@ export function Update() {
           <div>
             <p className="ok">Yeni sürüm var: v{result.release.versionName} ({result.release.versionCode}).</p>
             <button className="primary" onClick={() => install(result.release)} disabled={busy}>
-              {pct !== null ? `İndiriliyor… %${pct}` : "İndir ve kur"}
+              {pct !== null ? `İndiriliyor… %${pct}` : isIOSApp() ? "SideStore’da güncelle" : "İndir ve kur"}
             </button>
           </div>
         )}

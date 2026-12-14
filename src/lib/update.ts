@@ -5,6 +5,7 @@ import { supabase } from "./supabase";
 
 export const CURRENT = { version: __APP_VERSION__, build: __APP_BUILD__, builtAt: __APP_BUILT_AT__ };
 export const isNative = () => Capacitor.isNativePlatform();
+export const isIOSApp = () => Capacitor.isNativePlatform() && Capacitor.getPlatform() === "ios";
 
 export interface ApkInstallerPlugin {
   canInstall(): Promise<{ allowed: boolean }>;
@@ -34,7 +35,8 @@ const BUCKET = "app-updates";
 
 /** Yayınlanmış en son APK bilgisini (latest.json) okur; yoksa null. */
 export async function fetchLatestApk(): Promise<ApkRelease | null> {
-  const { data, error } = await supabase.storage.from(BUCKET).download("latest.json");
+  // iPhone uygulaması (SideStore ile kurulan) kendi sürüm dosyasına bakar
+  const { data, error } = await supabase.storage.from(BUCKET).download(isIOSApp() ? "ios/latest.json" : "latest.json");
   if (error || !data) return null;
   try {
     return JSON.parse(await data.text()) as ApkRelease;
@@ -78,7 +80,9 @@ export async function installedApkInfo(): Promise<{ version: string; code: strin
 }
 
 /** APK'yı indirir ve Android kurulum ekranını açar. İzin yoksa ayar ekranına yönlendirir. */
-export async function installApk(release: ApkRelease, onProgress: (pct: number) => void): Promise<"started" | "needs-permission"> {
+export async function installApk(release: ApkRelease, onProgress: (pct: number) => void): Promise<"started" | "needs-permission" | "sidestore"> {
+  // iPhone: uygulama kendini kuramaz; güncelleme SideStore'dan yapılır (Lumen kaynağı ekli)
+  if (isIOSApp()) { window.location.href = "sidestore://"; return "sidestore"; }
   const { allowed } = await ApkInstaller.canInstall();
   if (!allowed) {
     await ApkInstaller.openInstallSettings();

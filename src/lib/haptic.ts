@@ -1,5 +1,5 @@
 import { Capacitor } from "@capacitor/core";
-import { Haptics } from "@capacitor/haptics";
+import { Haptics, ImpactStyle } from "@capacitor/haptics";
 
 /* Titreşim: Android uygulamasında telefonun titreşim motoru (WebView navigator.vibrate'i desteklemiyor),
    tarayıcıda navigator.vibrate. Desen: [titre, bekle, titre, …] milisaniye.
@@ -7,6 +7,20 @@ import { Haptics } from "@capacitor/haptics";
    telefonun kendi kısa "tık" titreşimini verir; şiddet ayarlanamaz, her darbe aynı. */
 export function vibrate(p: number | number[]) {
   try {
+    if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "ios") {
+      // iPhone uygulaması: Taptic Engine darbesi; süre yerine şiddet (kısa=hafif, uzun=güçlü)
+      const arr = Array.isArray(p) ? p : [p];
+      let t = 0;
+      arr.forEach((ms, i) => {
+        if (i % 2 === 0 && ms > 0) {
+          const style = ms < 15 ? ImpactStyle.Light : ms < 35 ? ImpactStyle.Medium : ImpactStyle.Heavy;
+          const fire = () => { void Haptics.impact({ style }).catch(() => {}); };
+          if (t === 0) fire(); else setTimeout(fire, t);
+        }
+        t += ms;
+      });
+      return;
+    }
     if (Capacitor.isNativePlatform()) {
       const arr = Array.isArray(p) ? p : [p];
       let t = 0;
