@@ -780,7 +780,7 @@ export function Reader({ doc, parentTitle, scope }: { doc: Item; parentTitle?: s
           flash(nv ? "Oklar açık · kilitlemek için basılı tut" : "Oklar kilitlendi · açmak için basılı tut");
           return nv;
         });
-        try { navigator.vibrate?.(30); } catch { /* yok */ }
+        try { vibrate(30); } catch { /* yok */ }
       }, 550);
     },
     onPointerUp: () => { if (holdT.current) window.clearTimeout(holdT.current); },
