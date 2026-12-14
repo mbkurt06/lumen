@@ -758,7 +758,7 @@ export function Reader({ doc, parentTitle, scope }: { doc: Item; parentTitle?: s
   }, []);
 
   const flash = (m: string) => { setToast(m); setTimeout(() => setToast(""), 2200); };
-  /* Önceki/sonraki okları: yanlışlıkla basılmasın diye kilitli gelir; birine basılı tutunca açılır, tekrar basılı tutunca kilitlenir */
+  /* Önceki/sonraki okları (sadece görevden açılınca): yanlışlıkla basılmasın diye kilitli gelir; birine basılı tutunca açılır, tekrar basılı tutunca kilitlenir */
   // her kitap/bölüm için ayrı (Tesbihat'ta açmak Cevşen'i açmaz)
   const arrowKey = "lumen.reader.arrows." + (scope === "kuran" ? "kuran" : doc.parent_id ?? doc.id);
   const readArrows = (k: string) => { try { return localStorage.getItem(k) === "1"; } catch { return false; } };
@@ -766,7 +766,8 @@ export function Reader({ doc, parentTitle, scope }: { doc: Item; parentTitle?: s
   useEffect(() => { setArrowsOn(readArrows(arrowKey)); }, [arrowKey]);
   const holdT = useRef<number | null>(null);
   const held = useRef(false);
-  const arrowProps = (go: () => void) => ({
+  // kilit sadece görevden açılınca; kütüphaneden normal açılışta oklar hep serbest
+  const arrowProps = (go: () => void) => !focusTaskId ? { className: "arw", onClick: () => go() } : ({
     className: arrowsOn ? "arw" : "arw locked",
     onPointerDown: () => {
       held.current = false;

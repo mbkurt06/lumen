@@ -381,12 +381,34 @@ export async function bumpProgress(t: Todo, delta: number): Promise<Record<strin
 const TODO_TABLES = ["todos", "todo_lists", "todo_groups", "page_reads", "reader_bookmarks"];
 let TCACHE: { at: number; todos: Todo[]; lists: TList[]; groups: TGroup[] } | null = null;
 let TDIRTY = false;
-if (typeof window !== "undefined") window.addEventListener("lumen-write", (e) => { if (TODO_TABLES.includes((e as CustomEvent<string>).detail)) TDIRTY = true; });
+let LOCAL_WRITE_AT = 0; // bu cihazın kendi yazması: Realtime'dan geri gelen yankısı için tekrar çekilmez
+if (typeof window !== "undefined") window.addEventListener("lumen-write", (e) => { if (TODO_TABLES.includes((e as CustomEvent<string>).detail)) { TDIRTY = true; LOCAL_WRITE_AT = Date.now(); } });
 /* Görevlerin telefondaki son kopyası (uygulama açılınca beklemeden gösterilir) */
 const SNAP_KEY = "lumen.todos.snap.v1";
 type Snap = { todos: Todo[]; lists: TList[]; groups: TGroup[]; reads: ReadRow[]; bookSize?: Record<string, number> };
 function readSnap(): Snap | null { try { const v = localStorage.getItem(SNAP_KEY); return v ? (JSON.parse(v) as Snap) : null; } catch { return null; } }
 function writeSnap(s: Snap) { try { localStorage.setItem(SNAP_KEY, JSON.stringify(s)); } catch { /* yer yok */ } }
+/* Supabase Realtime: todos / page_reads değişikliği (tek kanal, tüm ekranlar dinler) */
+const REMOTE_SUBS = new Set<() => void>();
+let remoteCh: ReturnType<typeof supabase.channel> | null = null;
+let remoteT: number | null = null;
+function onRemoteTodoChange(fn: () => void) {
+  REMOTE_SUBS.add(fn);
+  if (!remoteCh) {
+    const fire = () => {
+      if (remoteT) window.clearTimeout(remoteT);
+      remoteT = window.setTimeout(() => { remoteT = null; if (Date.now() - LOCAL_WRITE_AT < 5000) return; TDIRTY = true; REMOTE_SUBS.forEach((f) => f()); }, 1500);
+    };
+    remoteCh = supabase.channel("lumen-todos")
+      .on("postgres_changes", { event: "*", schema: "public", table: "todos" }, fire)
+      .on("postgres_changes", { event: "*", schema: "public", table: "page_reads" }, fire)
+      .subscribe();
+  }
+  return () => {
+    REMOTE_SUBS.delete(fn);
+    if (!REMOTE_SUBS.size && remoteCh) { void supabase.removeChannel(remoteCh); remoteCh = null; }
+  };
+}
 export function useTodos() {
   const [todos, setTodos] = useState<Todo[]>([]);
   const [lists, setLists] = useState<TList[]>([]);
@@ -437,10 +459,17 @@ export function useTodos() {
     let day = ymd();
     const check = () => { const d = ymd(); if (d !== day) { day = d; void reload(true); } };
     const iv = window.setInterval(check, 60_000);
-    const vis = () => { if (document.visibilityState === "visible") check(); };
+    // ekrana dönünce (başka cihazda yapılanlar görünsün) liste 20 sn'den eskiyse tazelenir
+    const back = () => { const d = ymd(); if (d !== day) { day = d; void reload(true); } else if (!TCACHE || Date.now() - TCACHE.at > 20_000) void reload(true); };
+    const vis = () => { if (document.visibilityState === "visible") back(); };
     document.addEventListener("visibilitychange", vis);
-    window.addEventListener("focus", check);
-    return () => { window.clearInterval(iv); document.removeEventListener("visibilitychange", vis); window.removeEventListener("focus", check); };
+    window.addEventListener("focus", back);
+    return () => { window.clearInterval(iv); document.removeEventListener("visibilitychange", vis); window.removeEventListener("focus", back); };
+  }, [reload]);
+  // başka cihazda (telefon ↔ web) görev değişince ya da okuma yapılınca anında yansır
+  useEffect(() => {
+    const off = onRemoteTodoChange(() => { void reload(true); });
+    return off;
   }, [reload]);
   // başka ekranda yazma olursa (görev güncellendi, sayfa okundu) bu ekran da tazelenir
   useEffect(() => {
