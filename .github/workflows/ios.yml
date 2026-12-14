@@ -61,6 +61,8 @@ jobs:
           OUT=Lumen-v${VERSION}-${CODE}.ipa
           zip -qry "$OUT" Payload
           ls -la "$OUT"
+          echo "--- App.app içeriği ---"; du -sh "$APP"; ls -la "$APP" "$APP/Frameworks" || true; du -sh "$APP/public" || true
+          test -d "$APP/Frameworks/Capacitor.framework" || { echo "::error::Capacitor.framework IPA'da yok"; exit 1; }
           echo "IPA_NAME=$OUT" >> $GITHUB_ENV
 
       - uses: actions/upload-artifact@v4
@@ -121,6 +123,7 @@ jobs:
             echo '```'
           } >> $GITHUB_STEP_SUMMARY
           echo "$SRC_URL" > src-url.txt
+          echo "SIDESTORE_SOURCE=$SRC_URL"
 
       - uses: actions/upload-artifact@v4
         continue-on-error: true
