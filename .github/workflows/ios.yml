@@ -107,27 +107,9 @@ jobs:
             "news": []
           }
           json.dump(src, open("source.json", "w"), ensure_ascii=False, indent=1)
-          json.dump({"versionCode": int("$CODE"), "versionName": "$VERSION", "file": "ios/$IPA_NAME", "sha256": "$SHA",
+          json.dump({"versionCode": int("$CODE"), "size": $SIZE, "versionName": "$VERSION", "file": "ios/$IPA_NAME", "sha256": "$SHA",
                      "builtAt": "$NOW", "commit": "${GITHUB_SHA::7}"}, open("latest.json", "w"))
           PY
           up ios/source.json application/json source.json
           up ios/latest.json application/json latest.json
-          SRC_URL=$(sign ios/source.json)
-          {
-            echo "### SideStore kaynağı"
-            echo ""
-            echo "SideStore → Sources → + → aşağıdaki adresi ekle:"
-            echo ""
-            echo '```'
-            echo "$SRC_URL"
-            echo '```'
-          } >> $GITHUB_STEP_SUMMARY
-          echo "$SRC_URL" > src-url.txt
-          echo "SIDESTORE_SOURCE=$SRC_URL"
-
-      - uses: actions/upload-artifact@v4
-        continue-on-error: true
-        with:
-          name: sidestore-source-url
-          path: src-url.txt
-          retention-days: 30
+          echo "### SideStore kaynağı: $SUPABASE_URL/functions/v1/ios-source" >> $GITHUB_STEP_SUMMARY
