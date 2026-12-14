@@ -39,7 +39,7 @@ export function Update() {
     setPct(0);
     try {
       const s = await installApk(r, setPct);
-      setMsg(s === "needs-permission" ? "Açılan ekranda Lumen için “Bu kaynaktan izin ver”i aç, geri dönüp tekrar dene." : s === "sidestore" ? "SideStore açıldı: Lumen’in yanındaki “Güncelle”ye bas." : "İndirildi; kurulum ekranı açıldı.");
+      setMsg(s === "needs-permission" ? "Açılan ekranda Lumen için “Bu kaynaktan izin ver”i aç, geri dönüp tekrar dene." : s === "sidestore" ? "Mac’te …/functions/v1/ios-source?ipa adresinden yeni sürümü indir, iloader’da “Import IPA” ile kur. Verilerin silinmez." : "İndirildi; kurulum ekranı açıldı.");
     } catch (e) {
       setMsg(e instanceof Error ? e.message : String(e));
     }
@@ -87,7 +87,7 @@ export function Update() {
           <div>
             <p className="ok">Yeni sürüm var: v{result.release.versionName} ({result.release.versionCode}).</p>
             <button className="primary" onClick={() => install(result.release)} disabled={busy}>
-              {pct !== null ? `İndiriliyor… %${pct}` : isIOSApp() ? "SideStore’da güncelle" : "İndir ve kur"}
+              {pct !== null ? `İndiriliyor… %${pct}` : isIOSApp() ? "Nasıl güncellenir?" : "İndir ve kur"}
             </button>
           </div>
         )}

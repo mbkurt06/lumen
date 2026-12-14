@@ -26,7 +26,7 @@ function UpdateButton({ open }: { open: boolean }) {
     setPct(0); setMsg("");
     try {
       const s = await installApk(rel, setPct);
-      setMsg(s === "needs-permission" ? "“Bu kaynaktan izin ver”i açıp tekrar bas." : s === "sidestore" ? "SideStore açıldı: Lumen’in yanındaki “Güncelle”ye bas." : "Kurulum ekranı açıldı.");
+      setMsg(s === "needs-permission" ? "“Bu kaynaktan izin ver”i açıp tekrar bas." : s === "sidestore" ? "Mac’te …/functions/v1/ios-source?ipa adresinden yeni sürümü indir, iloader’da “Import IPA” ile kur. Verilerin silinmez." : "Kurulum ekranı açıldı.");
     } catch (e) { setMsg(e instanceof Error ? e.message : String(e)); }
     setPct(null);
   };

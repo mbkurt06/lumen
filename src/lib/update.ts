@@ -81,8 +81,8 @@ export async function installedApkInfo(): Promise<{ version: string; code: strin
 
 /** APK'yı indirir ve Android kurulum ekranını açar. İzin yoksa ayar ekranına yönlendirir. */
 export async function installApk(release: ApkRelease, onProgress: (pct: number) => void): Promise<"started" | "needs-permission" | "sidestore"> {
-  // iPhone: uygulama kendini kuramaz; güncelleme SideStore'dan yapılır (Lumen kaynağı ekli)
-  if (isIOSApp()) { window.location.href = "sidestore://"; return "sidestore"; }
+  // iPhone: uygulama kendini kuramaz; yeni sürüm Mac'te iloader ("Import IPA") ile kurulur
+  if (isIOSApp()) return "sidestore";
   const { allowed } = await ApkInstaller.canInstall();
   if (!allowed) {
     await ApkInstaller.openInstallSettings();
