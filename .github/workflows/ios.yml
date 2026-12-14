@@ -113,3 +113,10 @@ jobs:
           up ios/source.json application/json source.json
           up ios/latest.json application/json latest.json
           echo "### SideStore kaynağı: $SUPABASE_URL/functions/v1/ios-source" >> $GITHUB_STEP_SUMMARY
+
+      - name: SideStore kaynağını doğrula
+        run: |
+          curl -fsS "$SUPABASE_URL/functions/v1/ios-source" | python3 -c "
+          import sys,json; s=json.load(sys.stdin); v=s['apps'][0]['versions'][0]
+          print('kaynak:', s['name'], '·', v['version'], v['buildVersion'], v.get('size'), 'indirme bağlantısı:', bool(v['downloadURL']))
+          assert v['downloadURL'] and v['buildVersion']=='$CODE', 'kaynak güncel değil'"
