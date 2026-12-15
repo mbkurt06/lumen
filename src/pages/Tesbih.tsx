@@ -10,6 +10,7 @@ import { ITEM_COLS, useRoots, type Item } from "../lib/library";
 import { ymd } from "../lib/todo";
 import { loadTesbihatDocs } from "../lib/loaders";
 import { pickNewer, putCount, todayOnly } from "../lib/countStore";
+import { useFreshTick } from "../lib/freshTick";
 
 type Tesbih = { id: string; title: string; target: number; count: number; count_date: string | null };
 /* Kendi tesbihlerin birikir (her gün sıfırlanmaz); cihazdaki kayıt daha yeniyse o gösterilir */
@@ -51,6 +52,7 @@ export function Tesbihlar() {
   };
   useEffect(() => { void loadT(); }, []);
 
+  const fresh = useFreshTick(["memorization_state"]); // başka cihazda yapılan tesbihat da görünsün
   useEffect(() => {
     // Eski uygulamadaki tesbihat: Dua Ezber › Tesbihat (Arapça, okunuş ve Türkçe anlamlı sürüm)
     const de = roots["Dua Ezber"];
@@ -73,7 +75,7 @@ export function Tesbihlar() {
       }
       setStatus(st);
     })();
-  }, [roots]);
+  }, [roots, fresh]);
 
   const save = async (title: string, target: number) => {
     if (edit && edit !== "new") await supabase.from("tesbihs").update({ title, target }).eq("id", edit.id);

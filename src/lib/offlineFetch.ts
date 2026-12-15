@@ -132,7 +132,8 @@ export const offlineFetch: typeof fetch = async (input, init) => {
     if (cached) {
       const quick = await Promise.race([net.then((r) => r, () => null), new Promise<null>((ok) => setTimeout(() => ok(null), QUICK_MS))]);
       if (quick) { log(req.url, "ağ", t0); return ov(quick); }
-      void net.catch(markDown);
+      // ağ arkada bitince ekranlara haber ver: eski kayıt gösterildi, yenisi geldi
+      void net.then(() => { if (rt) window.dispatchEvent(new CustomEvent("lumen-fresh", { detail: rt })); }, markDown);
       log(req.url, "cihaz-hızlı", t0);
       return ov(cached);
     }

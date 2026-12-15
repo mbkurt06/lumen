@@ -15,6 +15,7 @@ import { BookmarkDialog } from "../components/BookmarkDialog";
 import { FloatCounter, FullTasbih } from "../components/FloatCounter";
 import { useOffline } from "../lib/online";
 import { pickNewer, putCount, todayOnly } from "../lib/countStore";
+import { useFreshTick } from "../lib/freshTick";
 import { addBookmark, deleteBookmark, listBookmarks, moveBookmark, type Bookmark, type BookmarkDraft } from "../lib/bookmarks";
 import { ensureMushafFont, loadMushafPages, type MPage } from "../lib/mushaf";
 import { fetchDocNodes, fetchSiblings, fetchSurahNames } from "../lib/loaders";
@@ -204,6 +205,27 @@ export function Reader({ doc, parentTitle, scope }: { doc: Item; parentTitle?: s
     })();
     return () => { off = true; };
   }, [doc.id]);
+
+  // başka cihazda sayaç değişince (ya da ağdan yenisi gelince) sayaçları tazele; cihazdaki daha yeniyse o kalır
+  const freshCnt = useFreshTick(["memorization_state"]);
+  useEffect(() => {
+    if (!freshCnt) return;
+    const ids = nodes.filter((n) => n.kind === "phrase" && Number(md(n).target ?? 0) > 0).map((n) => n.id);
+    if (!ids.length) return;
+    let off = false;
+    void (async () => {
+      const { data } = await supabase.from("memorization_state").select("content_node_id,repeat_count,last_practiced_at").in("content_node_id", ids);
+      if (off || !data) return;
+      const srv = new Map<string, { v: number; at: string | null }>();
+      for (const r of data as { content_node_id: string; repeat_count: number; last_practiced_at: string | null }[]) srv.set(r.content_node_id, { v: r.repeat_count, at: r.last_practiced_at });
+      setCounts((old) => {
+        const c = { ...old };
+        for (const id of ids) { const r = pickNewer(id, srv.get(id) ?? null); c[id] = cumulative ? r.v : todayOnly(r); }
+        return c;
+      });
+    })();
+    return () => { off = true; };
+  }, [freshCnt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const isDua = useMemo(() => nodes.some((n) => n.kind === "phrase"), [nodes]);
   const [cvMode] = useCevsenMode();
