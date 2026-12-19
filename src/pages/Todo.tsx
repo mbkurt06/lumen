@@ -103,6 +103,8 @@ export function Todo() {
     // tekrarlı görev bugün yapılınca sadece tik alır, tamamlananlara düşmez
     if (!g) return isRecurring(t);
     if (g.loop) return true;
+    // her gün/hafta/ay yeniden paylaşılan aralık: dönemin payı bitince sadece tik alır, görev sürer
+    if (goalMode(g) === "pay" && g.every && g.every !== "range") return true;
     if (!isRecurring(t)) return false;
     const st = states.get(t.id);
     return !st || livePlace(g, st.ctx) !== "done";
