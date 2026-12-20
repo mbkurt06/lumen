@@ -801,3 +801,7 @@ button.kzname { background: none; border: 0; padding: 0; text-align: left; color
 .inrow { display: grid; grid-template-columns: 1fr auto 52px; gap: 8px; padding: 7px 2px; border-bottom: 1px solid var(--border); font-size: 14px; }
 .inrow span:last-child { text-align: right; }
 .inmeta { display: flex; flex-direction: column; gap: 5px; font-size: 14px; }
+
+/* aynı isimli görevlerde başlığın yanındaki sayfa aralığı */
+.tscope { font-weight: 500; font-size: .82em; color: var(--muted); }
+.ttitle2.done .tscope { text-decoration: none; }
