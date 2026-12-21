@@ -388,7 +388,7 @@ export function Todo() {
                 <div className="inlist">
                   <div className="muted small">Son {ri.days.length} okuma günü</div>
                   {ri.days.map((d) => (
-                    <div key={d.day} className="inrow"><span>{dt(d.day)}</span><span>{ri.zikir ? `${d.n} çekim${info.per_day > 1 && d.n >= info.per_day ? ` · ${Math.floor(d.n / info.per_day)} tur` : ""}` : `${d.n} ${ri.unit}`}</span><span className="muted">{hm(d.at)}</span></div>
+                    <div key={d.day} className="inrow"><span>{dt(d.day)}{d.paid?.length ? <small className="muted"> · {d.paid.map((x) => dt(x)).join(", ")} payı</small> : null}</span><span>{ri.zikir ? `${d.n} çekim${info.per_day > 1 && d.n >= info.per_day ? ` · ${Math.floor(d.n / info.per_day)} tur` : ""}` : `${d.n} ${ri.unit}`}</span><span className="muted">{hm(d.at)}</span></div>
                   ))}
                 </div>
               )}

@@ -230,7 +230,9 @@ export function taskState(t: Todo, prefs: TaskPrefs = loadTP(), rows: ReadRow[] 
     total = scopeSize(g) || g.n;
     ctx = payCtx(t, cur?.a ?? today);
     lapRead = cur?.got ?? 0;
-    if (g.early && cur && cur.got >= cur.need && periodUnit(t) !== "range") {
+    // zorunlu: kaçan dönem varsa okunan önce en eski kaçanın payına yazılır (bugünkü pay açık kalır)
+    if (missed.length) ctx = payCtx(t, missed[0].a);
+    else if (g.early && cur && cur.got >= cur.need && periodUnit(t) !== "range") {
       const na = addDays(cur.b, 1);
       ahead = { a: na, got: ctxPages(g, payCtx(t, na), rows).size };
       ctx = payCtx(t, na);
@@ -523,7 +525,7 @@ function mergeQueuedReads(rows: ReadRow[]): ReadRow[] {
 /* ── Okuma bilgisi (görevdeki ⓘ): en son ne zaman, son 10 okuma günü, aralar ── */
 export type ReadInfo = {
   lastDay: string | null; lastAt: string | null; daysSince: number | null; stale: boolean;
-  days: { day: string; n: number; at: string | null }[]; allDays: number;
+  days: { day: string; n: number; at: string | null; /** pay görevi: bu gün okunanın yazıldığı başka dönem(ler) */ paid?: string[] }[]; allDays: number;
   longestGap: { n: number; a: string; b: string } | null;
   monthN: number; monthDays: number; startDay: string | null; unit: string; zikir: boolean;
 };
@@ -531,11 +533,14 @@ const dayDiff = (a: string, b: string) => Math.round((new Date(b + "T12:00:00").
 export function readInfo(t: Todo): ReadInfo {
   const today = ymd();
   const zikir = !t.page_goal && !!t.reading_ref?.doc_id && t.per_day > 1;
-  const by = new Map<string, { n: number; at: string | null }>();
+  const by = new Map<string, { n: number; at: string | null; paid?: string[] }>();
   if (t.page_goal) {
     for (const r of taskRows(t)) {
       const x = by.get(r.day) ?? { n: 0, at: null };
       x.n++;
+      // pay görevi: okuma başka günün payına yazıldıysa (telafi ya da önceden) o gün de gösterilir
+      const pd = /@(\d{4}-\d{2}-\d{2})$/.exec(r.context_key)?.[1];
+      if (pd && pd !== r.day && !(x.paid ?? []).includes(pd)) x.paid = [...(x.paid ?? []), pd].sort();
       if (r.created_at && (!x.at || r.created_at > x.at)) x.at = r.created_at;
       by.set(r.day, x);
     }
