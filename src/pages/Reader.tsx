@@ -582,10 +582,13 @@ export function Reader({ doc, parentTitle, scope }: { doc: Item; parentTitle?: s
   const zCand = zInList ?? (zFetched?.id === focusTaskId ? zFetched : null);
   const zikirTask = zCand && !zCand.page_goal && !zCand.is_completed && zCand.reading_ref?.doc_id === doc.id && (zCand.per_day ?? 1) > 1 ? zCand : null;
   const zikirNid = (() => { const zc = nodes.filter((n) => n.kind === "phrase" && Number(md(n).target ?? 0) > 0); return zc.length === 1 ? zc[0].id : null; })();
-  const zikirToday = zikirTask?.progress?.[ymdToday()] ?? 0;
+  // bir kez yapılacak zikir: sayı bütün günlerin toplamı; tur yok, sayıya ulaşınca görev tamamlanır
+  const zOnce = !!zikirTask && (!zikirTask.recurrence || zikirTask.recurrence.type === "once");
+  const zikirBase = zOnce ? Object.entries(zikirTask?.progress ?? {}).filter(([k]) => k !== ymdToday() && /^\d{4}-\d{2}-\d{2}$/.test(k)).reduce((a, [, v]) => a + Math.max(0, v || 0), 0) : 0;
+  const zikirToday = zikirBase + (zikirTask?.progress?.[ymdToday()] ?? 0);
   const zikirTarget = (() => { const n = nodes.find((x) => x.id === zikirNid); return n ? Number(md(n).target ?? 0) : 0; })();
   /** bugünkü toplamdan sayaçta görünen: tur dolunca sayaç 0'dan yeni tura başlar */
-  const lapShow = (total: number, tg: number) => (total <= 0 || tg <= 0 ? 0 : total % tg);
+  const lapShow = (total: number, tg: number) => (total <= 0 || tg <= 0 ? 0 : zOnce ? Math.min(total, tg) : total % tg);
   const zikirTotal = useRef(0); // bugünkü toplam çekim (turlar dahil)
   const zikirFor = useRef(""); // toplam hangi görevin hangi gününe ait
   useEffect(() => {
@@ -607,7 +610,9 @@ export function Reader({ doc, parentTitle, scope }: { doc: Item; parentTitle?: s
       if (val == null) return;
       const d = ymdToday();
       // not: sorgu ancak then/await ile gönderilir
-      void supabase.from("todos").update({ progress: { ...(zikirTask.progress ?? {}), [d]: val }, updated_at: new Date().toISOString() }).eq("id", zikirTask.id).then(({ error }) => { if (error) flash("Görev kaydedilemedi, tekrar denenecek"); });
+      const done = zOnce && val >= zikirTask.per_day;
+      const now = new Date().toISOString();
+      void supabase.from("todos").update({ progress: { ...(zikirTask.progress ?? {}), [d]: Math.max(0, val - zikirBase) }, updated_at: now, ...(zOnce ? { is_completed: done, completed_at: done ? now : null } : {}) }).eq("id", zikirTask.id).then(({ error }) => { if (error) flash("Görev kaydedilemedi, tekrar denenecek"); });
     }, 700);
   };
   const isZikir = (nid: string) => !!zikirTask && nid === zikirNid && zikirTarget > 0;
@@ -618,11 +623,12 @@ export function Reader({ doc, parentTitle, scope }: { doc: Item; parentTitle?: s
     const v = lapShow(total, zikirTarget);
     setCounts((s) => ({ ...s, [zikirNid!]: v }));
     pushZikir(total); // kütüphanedeki sayaca yazılmaz: görevin sayısı ayrı
-    if (delta > 0) { const lapDone = total % zikirTarget === 0; buzz(lapDone ? "goal" : "tap", lapDone ? zikirTarget : v); if (lapDone) flash(`${total / zikirTarget}. tur tamam`); }
+    if (delta > 0 && zOnce) { const fin = total === zikirTarget; buzz(fin ? "goal" : "tap", v); if (fin) flash("Tamamlandı"); }
+    else if (delta > 0) { const lapDone = total % zikirTarget === 0; buzz(lapDone ? "goal" : "tap", lapDone ? zikirTarget : v); if (lapDone) flash(`${total / zikirTarget}. tur tamam`); }
     return v;
   };
   /** zikir sayacını sıfırla: sadece şu anki tur silinir */
-  const zikirResetLap = () => { const cur = lapShow(zikirTotal.current, zikirTarget); if (cur > 0) zikirAdd(-cur); };
+  const zikirResetLap = () => { const cur = zOnce ? Math.max(0, zikirTotal.current - zikirBase) : lapShow(zikirTotal.current, zikirTarget); if (cur > 0) zikirAdd(-cur); };
   // önce cihaza yazılır, internet varsa hesaba gönderilir (yoksa bağlantı gelince)
   const saveCount = useCallback((nid: string, target: number, value: number) => { putCount(nid, target, value); }, []);
 

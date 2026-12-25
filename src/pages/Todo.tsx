@@ -7,7 +7,7 @@ import { AskDialog } from "../components/Dialog";
 import { TodoSheet } from "./TodoSheet";
 import { TodoMenu } from "./TodoMenu";
 import { kazaToday, useKaza } from "../lib/kaza";
-import { pagesText, taskLine, readInfo, goalProgress, livePlace, skippedOf, pageName, lapGaps, type LinePart, confirmDeleteTodo, needsBookPages, ctxPages, goalLabel, goalMode, bumpProgress, bumpDay, doneOn, inToday, isDoneToday, isOverdue, isRecurring, payCtx, periodText, periodUnit, placeOf, skipPeriod, taskState, useTodos, type PageGoal, type Period, type TaskState, type TList, type Todo as T } from "../lib/todo";
+import { isZikir, zikirSum, pagesText, taskLine, readInfo, goalProgress, livePlace, skippedOf, pageName, lapGaps, type LinePart, confirmDeleteTodo, needsBookPages, ctxPages, goalLabel, goalMode, bumpProgress, bumpDay, doneOn, inToday, isDoneToday, isOverdue, isRecurring, payCtx, periodText, periodUnit, placeOf, skipPeriod, taskState, useTodos, type PageGoal, type Period, type TaskState, type TList, type Todo as T } from "../lib/todo";
 import { useTP } from "../lib/taskPrefs";
 import { rangeStartDoc, taskPageNav } from "../lib/taskNav";
 import { ensureBookPages } from "../lib/bookPages";
@@ -156,6 +156,7 @@ export function Todo() {
     let btn = "", barV = 0, barMax = 1;
     // zikir görevi: düğmede şu anki turun sayısı (tur dolunca sayaç baştan başlar)
     if (!g && t.reading_ref?.doc_id && isRecurring(t) && t.per_day > 1) { const tot = doneOn(t); btn = `${Math.max(0, tot) % t.per_day}/${t.per_day}`; barV = Math.max(0, tot) % t.per_day; barMax = t.per_day; }
+    else if (isZikir(t)) { const tot = Math.min(zikirSum(t), t.per_day); btn = `${tot}/${t.per_day}`; barV = tot; barMax = t.per_day; } // bir kez yapılacak zikir
     if (g && s) {
       if (mode === "seq") {
         if (s.total) { btn = `${s.lapRead}/${s.total}`; barV = s.lapRead; barMax = s.total; }

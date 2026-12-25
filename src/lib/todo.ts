@@ -326,6 +326,11 @@ export function occursOn(t: Todo, day: string): boolean {
   return false;
 }
 export const doneOn = (t: Todo, day = ymd()) => t.progress?.[day] ?? 0;
+/** zikir görevi: kitaplıktaki bir esmâ/dua, sayısı kadar çekilir */
+export const isZikir = (t: Pick<Todo, "page_goal" | "reading_ref" | "per_day">) => !t.page_goal && !!t.reading_ref?.doc_id && t.per_day > 1;
+/** zikir sayısı: tekrarlıda bugünkü, bir kez yapılacakta bütün günlerin toplamı */
+export const zikirSum = (t: Todo) => isRecurring(t) ? doneOn(t)
+  : Object.entries(t.progress ?? {}).filter(([k]) => /^\d{4}-\d{2}-\d{2}$/.test(k)).reduce((a, [, v]) => a + Math.max(0, v || 0), 0);
 
 /** Bugün (Günüm) ekranında görünmeli mi? */
 export function inToday(t: Todo): boolean {
@@ -348,6 +353,7 @@ export function isDoneToday(t: Todo): boolean {
     return !!s.cur && s.got >= s.target;
   }
   if (isRecurring(t)) return doneOn(t) >= Math.max(1, t.per_day);
+  if (isZikir(t)) return t.is_completed || zikirSum(t) >= t.per_day;
   return t.is_completed;
 }
 const WD = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"];
@@ -729,6 +735,8 @@ export function taskLine(t: Todo, s: TaskState | undefined, pl: ReturnType<typeo
         out.push({ t: `${done + 1}. tur` });
       }
     }
+    // bir kez yapılacak zikir: toplam / sayı
+    if (!rec && isZikir(t)) { const total = zikirSum(t), per = t.per_day; out.push({ t: `${Math.min(total, per)}/${per}${total >= per ? " ✓" : ""}` }); }
     const place = pl ? shortPlace(pl.label, [t.title, pl.book]) : "";
     if (place) out.push({ t: place });
     if (!rec && t.end_date) end = untilText(t.end_date);
